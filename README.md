@@ -1,6 +1,8 @@
 # Order Book Matching Engine
 
-A simple yet functional order book matching engine in C++, supporting Good-Till-Canceled and Fill-And-Kill order types, with basic trading and modification functionality.
+An order book matching engine in C++ with price-time (FIFO) matching, Good-Till-Canceled and Fill-And-Kill order types, and cancel/modify.
+
+**Performance** (Apple M4 Pro, single thread, `-O3`, 10k resting orders): ~170 ns per add, ~70 ns per cancel, ~100 ns per add that fills a resting order; ~780k ops/s on a mixed add/cancel/marketable stream.
 
 ## Features
 

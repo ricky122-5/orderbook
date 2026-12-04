@@ -324,8 +324,11 @@ class OrderBook {
                     break;
                 }
 
-                auto& [bidPrice, bids] = *bids_.begin();
-                auto& [askPrice, asks] = *asks_.begin();
+                auto& [bidPriceRef, bids] = *bids_.begin();
+                auto& [askPriceRef, asks] = *asks_.begin();
+                // Copy the keys: erasing a level below would leave references to them dangling
+                const Price bidPrice = bidPriceRef;
+                const Price askPrice = askPriceRef;
                 // If greatest Bid < least ask, no trades can be done so break
                 if (bidPrice < askPrice) {
                     break;
@@ -333,9 +336,9 @@ class OrderBook {
 
                 // While each side has orders that haven't been executed
                 while (bids.size() && asks.size()) {
-                    // First bid and ask at price
-                    auto& bid = bids.front();
-                    auto& ask = asks.front();
+                    // First bid and ask at price (hold our own refs so popping them can't free them)
+                    OrderPointer bid = bids.front();
+                    OrderPointer ask = asks.front();
                     // Min of bid and ask quantity is what gets traded
                     Quantity tradeQuantity = std::min(bid->getRemainingQuantity(), ask->getRemainingQuantity());
                     // Fill orders
@@ -350,16 +353,17 @@ class OrderBook {
                         asks.pop_front();
                         orders_.erase(ask->getOrderId());
                     }
-                    // If no more orders for the price, remove completely from ordered map
-                    if(bids.empty()) {
-                        bids_.erase(bidPrice);
-                    }
-                    if(asks.empty()) {
-                        asks_.erase(askPrice);
-                    }
                     // Add executed trade to the trades vector
                     trades.push_back(Trade(TradeInfo(bid->getOrderId(), bid->getPrice(), tradeQuantity), 
                     TradeInfo(ask->getOrderId(), ask->getPrice(), tradeQuantity)));
+                }
+                // If no more orders for the price, remove completely from ordered map
+                // (after the loop: `bids`/`asks` refer to these lists)
+                if(bids.empty()) {
+                    bids_.erase(bidPrice);
+                }
+                if(asks.empty()) {
+                    asks_.erase(askPrice);
                 }
             }
             // If no more trades can happen, check if bids and asks are empty or not
@@ -420,7 +424,8 @@ class OrderBook {
             }
 
 
-            auto& [order, orderIterator] = orders_.at(orderId);
+            // Copy out before erasing the entry (references into it would dangle)
+            auto [order, orderIterator] = orders_.at(orderId);
             orders_.erase(orderId);
             Price orderPrice = order->getPrice();
             // Get the list object for the price, and remove the order from the list
